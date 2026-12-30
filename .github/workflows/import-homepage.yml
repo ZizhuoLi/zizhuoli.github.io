@@ -1,0 +1,39 @@
+name: Import academic homepage
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/import-homepage.yml]
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'ZizhuoLi/zizhuoli.github.io'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Copy and verify static files from the published homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e index.html
+          test ! -e assets
+          test ! -e files
+          base=https://zizhuo-li.zizhuoli1998.chatgpt.site
+          mkdir assets files
+          for path in index.html style.css page.js files/Zizhuo_Li_CV.pdf \
+            assets/{Lato_400Regular.ttf,Lato_700Bold.ttf,OFL.txt,mark.svg,zizhuo-li.jpg} \
+            assets/{affine,anymatch,comatch,corrnext,density,diffusion,keypoint,liteloc,manifold,mcnet,recoloc,rna-fig4,sgn-fig1,sigma,survey,topsac,ultra,umatch,umatchpami-fig4}.png; do
+            echo "Fetching $path"
+            curl -fsSL --proto '=https' --max-time 40 --retry 2 --compressed "$base/$path" -o "$path"
+          done
+          export LC_ALL=C
+          find assets files index.html style.css page.js -type f | sort | xargs sha256sum > "$RUNNER_TEMP/manifest"
+          cat "$RUNNER_TEMP/manifest"
+          echo "cf2aa7338ba6a39532424875db7433764f8285c5b330b552928ca3eed4d5f834  $RUNNER_TEMP/manifest" | sha256sum -c -
+          touch .nojekyll
+          git add -- .nojekyll index.html style.css page.js assets files
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Add Zizhuo Li’s academic homepage, publication figures and CV'
+          git push origin HEAD:main
